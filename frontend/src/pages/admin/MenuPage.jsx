@@ -6,6 +6,7 @@ import {
   Trash2,
   Upload,
   UtensilsCrossed,
+  Tags,
   Loader2,
 } from 'lucide-react';
 import {
@@ -14,6 +15,12 @@ import {
   updateMenuItem,
   deleteMenuItem,
 } from '../../services/menuService';
+import {
+  createCategory,
+  deleteCategory,
+  getAdminCategories,
+  updateCategory,
+} from '../../services/adminService';
 import { useToast } from '../../context/ToastContext';
 import LoadingSpinner from '../../components/LoadingSpinner';
 import EmptyState from '../../components/EmptyState';
@@ -21,8 +28,7 @@ import Modal from '../../components/Modal';
 import FoodImage from '../../components/FoodImage';
 import { formatCurrency, getErrorMessage } from '../../utils/formatters';
 
-const CATEGORIES = [
-  'All',
+const DEFAULT_CATEGORIES = [
   'Starters',
   'Main Course',
   'Rice',
@@ -30,8 +36,6 @@ const CATEGORIES = [
   'Desserts',
   'Beverages',
 ];
-
-const ITEM_CATEGORIES = CATEGORIES.slice(1);
 
 const emptyForm = {
   name: '',
@@ -46,6 +50,7 @@ const emptyForm = {
 
 const MenuPage = () => {
   const [items, setItems] = useState([]);
+  const [categoriesList, setCategoriesList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -60,7 +65,31 @@ const MenuPage = () => {
   const [imagePreview, setImagePreview] = useState('');
   const [saving, setSaving] = useState(false);
 
+  // Category Management Modal State
+  const [catModalOpen, setCatModalOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [savingCat, setSavingCat] = useState(false);
+
   const { showToast } = useToast();
+
+  const loadCategories = useCallback(async () => {
+    try {
+      const res = await getAdminCategories();
+      setCategoriesList(res.data || []);
+    } catch {
+      // Fallback gracefully
+    }
+  }, []);
+
+  useEffect(() => {
+    loadCategories();
+  }, [loadCategories]);
+
+  const itemCategories = categoriesList.length
+    ? categoriesList.filter((c) => c.isActive !== false).map((c) => c.name)
+    : DEFAULT_CATEGORIES;
+
+  const filterCategories = ['All', ...itemCategories];
 
   const loadMenu = useCallback(async () => {
     setLoading(true);
@@ -88,7 +117,7 @@ const MenuPage = () => {
 
   const openCreateModal = () => {
     setEditingItem(null);
-    setForm(emptyForm);
+    setForm({ ...emptyForm, category: itemCategories[0] || 'Starters' });
     setImageFile(null);
     setImagePreview('');
     setModalOpen(true);
@@ -147,6 +176,7 @@ const MenuPage = () => {
 
       setModalOpen(false);
       await loadMenu();
+      await loadCategories();
     } catch (err) {
       showToast(getErrorMessage(err, 'Failed to save menu item.'), 'error');
     } finally {
@@ -176,8 +206,51 @@ const MenuPage = () => {
       await deleteMenuItem(item._id);
       showToast(`${item.name} deleted.`, 'info');
       setItems((prev) => prev.filter((m) => m._id !== item._id));
+      await loadCategories();
     } catch (err) {
       showToast(getErrorMessage(err, 'Failed to delete menu item.'), 'error');
+    }
+  };
+
+  const handleAddCategory = async (e) => {
+    e.preventDefault();
+    if (!newCatName.trim()) return;
+    setSavingCat(true);
+    try {
+      await createCategory({
+        name: newCatName.trim(),
+        displayOrder: categoriesList.length + 1,
+      });
+      showToast(`Category "${newCatName.trim()}" added!`, 'success');
+      setNewCatName('');
+      await loadCategories();
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Failed to create category.'), 'error');
+    } finally {
+      setSavingCat(false);
+    }
+  };
+
+  const handleRenameCategory = async (cat) => {
+    const next = window.prompt(`Rename category "${cat.name}" to:`, cat.name);
+    if (!next || next.trim() === cat.name) return;
+    try {
+      await updateCategory(cat._id, { name: next.trim() });
+      showToast('Category renamed!', 'success');
+      await loadCategories();
+      await loadMenu();
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Failed to rename category.'), 'error');
+    }
+  };
+
+  const handleDeleteCategory = async (cat) => {
+    try {
+      await deleteCategory(cat._id);
+      showToast(`Category "${cat.name}" deleted.`, 'info');
+      await loadCategories();
+    } catch (err) {
+      showToast(getErrorMessage(err, 'Failed to delete category.'), 'error');
     }
   };
 
@@ -186,21 +259,32 @@ const MenuPage = () => {
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold font-serif text-espresso-900">
-            Digital Menu Management
+            Menu & Category Management
           </h1>
           <p className="text-sm text-espresso-600">
-            Add dishes, upload photos, set pricing, and toggle real-time availability
+            Add dishes, manage food categories, upload photos, and control availability
           </p>
         </div>
 
-        <button
-          type="button"
-          onClick={openCreateModal}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-600 text-white text-sm font-semibold shadow-sm transition-colors self-start sm:self-auto"
-        >
-          <Plus className="w-4 h-4" />
-          <span>Add Menu Item</span>
-        </button>
+        <div className="flex flex-wrap gap-2.5 self-start sm:self-auto">
+          <button
+            type="button"
+            onClick={() => setCatModalOpen(true)}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-cream-50 border border-cream-300 hover:bg-cream-200 text-espresso-800 text-sm font-semibold transition-colors"
+          >
+            <Tags className="w-4 h-4 text-gold-600" />
+            <span>Manage Categories</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={openCreateModal}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-gold-500 hover:bg-gold-600 text-white text-sm font-semibold shadow-sm transition-colors"
+          >
+            <Plus className="w-4 h-4" />
+            <span>Add Menu Item</span>
+          </button>
+        </div>
       </div>
 
       {/* Filters */}
@@ -229,7 +313,7 @@ const MenuPage = () => {
         </div>
 
         <div className="flex items-center gap-2 overflow-x-auto pb-1">
-          {CATEGORIES.map((cat) => (
+          {filterCategories.map((cat) => (
             <button
               key={cat}
               type="button"
@@ -348,7 +432,7 @@ const MenuPage = () => {
         </div>
       )}
 
-      {/* Create / Edit Modal */}
+      {/* Create / Edit Item Modal */}
       <Modal
         isOpen={modalOpen}
         onClose={() => setModalOpen(false)}
@@ -380,7 +464,7 @@ const MenuPage = () => {
                 onChange={(e) => setForm((p) => ({ ...p, category: e.target.value }))}
                 className="w-full px-3.5 py-2 rounded-xl border border-cream-300 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-gold-400"
               >
-                {ITEM_CATEGORIES.map((c) => (
+                {itemCategories.map((c) => (
                   <option key={c} value={c}>
                     {c}
                   </option>
@@ -434,7 +518,6 @@ const MenuPage = () => {
             />
           </div>
 
-          {/* Image Upload or URL */}
           <div className="space-y-2">
             <label className="block text-sm font-medium text-espresso-800">Food Image</label>
             <div className="flex flex-col sm:flex-row gap-3 items-start sm:items-center">
@@ -512,6 +595,67 @@ const MenuPage = () => {
             </button>
           </div>
         </form>
+      </Modal>
+
+      {/* Manage Categories Modal */}
+      <Modal
+        isOpen={catModalOpen}
+        onClose={() => setCatModalOpen(false)}
+        title="Manage Food Categories"
+      >
+        <div className="space-y-4">
+          <form onSubmit={handleAddCategory} className="flex gap-2">
+            <input
+              type="text"
+              required
+              minLength={2}
+              value={newCatName}
+              onChange={(e) => setNewCatName(e.target.value)}
+              placeholder="New category name (e.g. Soups)"
+              className="flex-1 px-3.5 py-2 rounded-xl border border-cream-300 bg-white text-sm focus:outline-none focus:ring-2 focus:ring-gold-400"
+            />
+            <button
+              type="submit"
+              disabled={savingCat}
+              className="px-4 py-2 rounded-xl bg-gold-500 hover:bg-gold-600 text-white text-sm font-semibold inline-flex items-center gap-1.5"
+            >
+              {savingCat ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+              <span>Add</span>
+            </button>
+          </form>
+
+          <div className="divide-y divide-cream-200 border border-cream-300 rounded-xl overflow-hidden bg-white">
+            {categoriesList.map((cat) => (
+              <div
+                key={cat._id}
+                className="px-4 py-3 flex items-center justify-between gap-2 text-sm"
+              >
+                <div>
+                  <p className="font-semibold text-espresso-900">{cat.name}</p>
+                  <p className="text-xs text-espresso-500">{cat.itemCount || 0} dishes</p>
+                </div>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => handleRenameCategory(cat)}
+                    className="p-1.5 rounded-lg border border-cream-300 text-espresso-700 hover:bg-cream-100"
+                    title="Rename Category"
+                  >
+                    <Edit2 className="w-3.5 h-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteCategory(cat)}
+                    className="p-1.5 rounded-lg border border-rose-200 text-rose-700 bg-rose-50 hover:bg-rose-100"
+                    title="Delete Category"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
       </Modal>
     </div>
   );

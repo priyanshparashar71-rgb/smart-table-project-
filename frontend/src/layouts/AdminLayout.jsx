@@ -6,7 +6,10 @@ import {
   UtensilsCrossed,
   ClipboardList,
   MessageSquareHeart,
+  Users,
   ChefHat,
+  BarChart3,
+  Settings,
   LogOut,
   Menu,
   X,
@@ -17,44 +20,47 @@ import { useToast } from '../context/ToastContext';
 
 const navItems = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/admin/tables', label: 'Tables & QR Codes', icon: QrCode },
-  { to: '/admin/menu', label: 'Digital Menu', icon: UtensilsCrossed },
+  { to: '/admin/menu', label: 'Menu & Categories', icon: UtensilsCrossed },
   { to: '/admin/orders', label: 'Orders', icon: ClipboardList },
+  { to: '/admin/tables', label: 'Tables & QR Codes', icon: QrCode },
+  { to: '/admin/customers', label: 'Customers', icon: Users },
+  { to: '/admin/staff', label: 'Kitchen Staff', icon: ChefHat },
   { to: '/admin/reviews', label: 'Customer Reviews', icon: MessageSquareHeart },
-  { to: '/kitchen', label: 'Kitchen Display (KDS)', icon: ChefHat },
+  { to: '/admin/reports', label: 'Sales Reports', icon: BarChart3 },
+  { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 
 const AdminLayout = () => {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const { user, logout } = useAuth();
+  const { adminUser, logoutPortal } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
   const handleLogout = async () => {
-    await logout();
-    showToast('Logged out successfully', 'info');
-    navigate('/login');
+    await logoutPortal('admin');
+    showToast('Signed out from Admin Portal.', 'info');
+    navigate('/admin/login');
   };
 
   const SidebarContent = () => (
-    <div className="flex flex-col h-full bg-cream-50 border-r border-cream-300">
+    <div className="flex flex-col h-full bg-espresso-900 text-cream-100 border-r border-espresso-800">
       {/* Brand */}
-      <div className="h-16 px-5 flex items-center justify-between border-b border-cream-300">
+      <div className="h-16 px-5 flex items-center justify-between border-b border-espresso-800">
         <Link to="/admin/dashboard" className="flex items-center gap-2.5">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-500 to-gold-600 text-white flex items-center justify-center shadow-sm">
+          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-gold-400 to-gold-600 text-espresso-950 flex items-center justify-center shadow-sm">
             <QrCode className="w-5 h-5" />
           </div>
           <div>
-            <p className="text-sm font-bold text-espresso-900 font-serif leading-tight">
+            <p className="text-sm font-bold text-cream-50 font-serif leading-tight">
               Smart Table QR
             </p>
-            <p className="text-[11px] font-medium text-espresso-500">Admin Console</p>
+            <p className="text-[11px] font-medium text-gold-300">Admin Executive Portal</p>
           </div>
         </Link>
         <button
           type="button"
           onClick={() => setSidebarOpen(false)}
-          className="lg:hidden p-1.5 rounded-lg text-espresso-500 hover:bg-cream-200"
+          className="lg:hidden p-1.5 rounded-lg text-cream-200 hover:bg-espresso-800"
           aria-label="Close sidebar"
         >
           <X className="w-5 h-5" />
@@ -73,8 +79,8 @@ const AdminLayout = () => {
               className={({ isActive }) =>
                 `flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium transition-colors ${
                   isActive
-                    ? 'bg-gold-50 text-gold-700 border border-gold-300 shadow-sm'
-                    : 'text-espresso-700 hover:bg-cream-200 hover:text-espresso-900'
+                    ? 'bg-gold-500/20 text-gold-300 border border-gold-400/40'
+                    : 'text-cream-200/80 hover:bg-espresso-800 hover:text-cream-50'
                 }`
               }
             >
@@ -84,34 +90,36 @@ const AdminLayout = () => {
           );
         })}
 
-        <div className="pt-4 mt-4 border-t border-cream-300">
+        <div className="pt-4 mt-4 border-t border-espresso-800">
           <Link
-            to="/menu?tableId=1"
-            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-espresso-700 hover:bg-cream-200 hover:text-espresso-900 transition-colors"
+            to="/table/1"
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center justify-between px-3.5 py-2.5 rounded-xl text-sm font-medium text-cream-200/80 hover:bg-espresso-800 hover:text-cream-50 transition-colors"
           >
-            <span>Preview Table 1 Menu</span>
-            <ExternalLink className="w-4 h-4 text-gold-600" />
+            <span>Preview Customer QR</span>
+            <ExternalLink className="w-4 h-4 text-gold-400" />
           </Link>
         </div>
       </nav>
 
       {/* User Footer */}
-      <div className="p-4 border-t border-cream-300 bg-cream-100">
+      <div className="p-4 border-t border-espresso-800 bg-espresso-950/60">
         <div className="flex items-center justify-between gap-2 mb-3">
           <div className="min-w-0">
-            <p className="text-sm font-semibold text-espresso-900 truncate">
-              {user?.name || 'Admin'}
+            <p className="text-sm font-semibold text-cream-50 truncate">
+              {adminUser?.name || 'Admin'}
             </p>
-            <p className="text-xs text-espresso-500 truncate">{user?.email}</p>
+            <p className="text-xs text-cream-200/60 truncate">{adminUser?.email}</p>
           </div>
-          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-espresso-900 text-gold-300 shrink-0">
-            {user?.role || 'admin'}
+          <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold uppercase bg-gold-500 text-espresso-950 shrink-0">
+            Admin
           </span>
         </div>
         <button
           type="button"
           onClick={handleLogout}
-          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-rose-700 bg-cream-50 border border-cream-300 hover:bg-rose-50 hover:border-rose-200 transition-colors"
+          className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl text-sm font-medium text-rose-200 bg-rose-950/50 border border-rose-500/30 hover:bg-rose-900/60 transition-colors"
         >
           <LogOut className="w-4 h-4" />
           <span>Logout</span>
@@ -131,7 +139,7 @@ const AdminLayout = () => {
       {sidebarOpen && (
         <div className="fixed inset-0 z-40 lg:hidden flex no-print">
           <div
-            className="fixed inset-0 bg-espresso-950/40"
+            className="fixed inset-0 bg-espresso-950/50"
             onClick={() => setSidebarOpen(false)}
           />
           <div className="relative w-64 max-w-[80vw] h-full z-50">
@@ -152,8 +160,8 @@ const AdminLayout = () => {
             >
               <Menu className="w-5 h-5" />
             </button>
-            <span className="text-sm font-medium text-espresso-600 hidden sm:inline">
-              Restaurant Operations Portal
+            <span className="text-sm font-semibold text-espresso-700 hidden sm:inline">
+              Restaurant Management & Analytics
             </span>
           </div>
 
@@ -162,14 +170,7 @@ const AdminLayout = () => {
               to="/"
               className="text-xs sm:text-sm font-medium text-espresso-700 hover:text-espresso-900 px-3 py-1.5 rounded-xl hover:bg-cream-200 transition-colors"
             >
-              Public Site
-            </Link>
-            <Link
-              to="/kitchen"
-              className="inline-flex items-center gap-1.5 text-xs sm:text-sm font-semibold text-cream-50 bg-espresso-900 hover:bg-espresso-800 px-3.5 py-1.5 rounded-xl border border-gold-500/40 transition-colors"
-            >
-              <ChefHat className="w-4 h-4 text-gold-300" />
-              <span>Open KDS</span>
+              Portal Home
             </Link>
           </div>
         </header>

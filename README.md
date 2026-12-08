@@ -1,23 +1,30 @@
 # Smart Table QR – Restaurant Management System
 
-A full-stack MERN (MongoDB Atlas, Express.js, React + Vite + Tailwind CSS, Node.js) restaurant management and contactless QR dining platform.
+A full-stack **Smart Table QR** restaurant management and contactless QR dining platform powered by **Python + FastAPI**, **MongoDB (PyMongo)**, and **React + Vite + Tailwind CSS**.
 
 ## Project Structure
 
 ```
 Smart-Table-QR/
 ├── backend/
-│   ├── config/db.js
-│   ├── controllers/
-│   ├── middleware/
-│   ├── models/
-│   ├── routes/
-│   ├── utils/
+│   ├── app/
+│   │   ├── main.py
+│   │   ├── config/
+│   │   │   ├── database.py
+│   │   │   └── settings.py
+│   │   ├── models/
+│   │   │   └── enums.py
+│   │   ├── schemas/
+│   │   ├── routes/
+│   │   ├── controllers/
+│   │   ├── middleware/
+│   │   ├── services/
+│   │   └── utils/
 │   ├── uploads/
+│   ├── run.py
+│   ├── requirements.txt
 │   ├── .env
-│   ├── .env.example
-│   ├── package.json
-│   └── server.js
+│   └── .env.example
 └── frontend/
     ├── src/
     │   ├── components/
@@ -43,7 +50,8 @@ Copy `backend/.env.example` to `backend/.env` and configure:
 - `MONGODB_URI=<your MongoDB Atlas connection string>`
 - `MONGODB_DB_NAME=smart_table_qr`
 - `JWT_SECRET=<your secret key>`
-- `FRONTEND_URL=http://localhost:5173`
+- `JWT_EXPIRES_IN=7d`
+- `FRONTEND_BASE_URL=http://localhost:5173` *(set to your deployed frontend URL in production so QR codes point to `https://your-domain.com/table/<tableToken>` rather than localhost)*
 
 > **MongoDB Atlas Network Access:** Ensure your current IP address (or `0.0.0.0/0` for development) is whitelisted in **MongoDB Atlas → Security → Network Access**.
 
@@ -54,16 +62,29 @@ Copy `frontend/.env.example` to `frontend/.env`:
 
 ## Running the Application
 
-### Backend
-```bash
+### Python FastAPI Backend
+```powershell
 cd backend
-npm install
-npm run seed      # Seeds default Admin/Kitchen accounts, sample tables, menu, orders, reviews
-npm start         # Starts Express server on http://localhost:5000
-```
 
-### Frontend
-```bash
+# Create and activate virtual environment (first time only)
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+
+# Install Python dependencies
+pip install -r requirements.txt
+
+# (Optional) Idempotently seed initial data if collections are empty
+python -m app.utils.seed
+
+# Start FastAPI server (auto-connects MongoDB & serves Swagger UI at /docs)
+uvicorn app.main:app --host 0.0.0.0 --port 5000 --reload
+```
+- **API Base URL:** `http://localhost:5000`
+- **Swagger UI Docs:** `http://localhost:5000/docs`
+- **ReDoc Docs:** `http://localhost:5000/redoc`
+
+### React Frontend
+```powershell
 cd frontend
 npm install
 npm run dev       # Starts Vite dev server on http://localhost:5173
@@ -74,8 +95,7 @@ npm run dev       # Starts Vite dev server on http://localhost:5173
 - **Kitchen Display (KDS):** `kitchen@smarttableqr.com` / `Kitchen@1234`
 
 ## Automated End-to-End API Verification
-Once MongoDB Atlas Network Access is enabled:
-```bash
+```powershell
 cd backend
-node utils/verifyApi.js
+.\venv\Scripts\python.exe -m app.utils.verify_api
 ```

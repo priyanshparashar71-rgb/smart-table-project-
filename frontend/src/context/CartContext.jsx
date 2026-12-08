@@ -1,9 +1,50 @@
-import { createContext, useCallback, useContext, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 
 const CartContext = createContext(null);
 
+const CART_STORAGE_KEY = 'stqr_customer_cart';
+const TABLE_STORAGE_KEY = 'stqr_verified_table';
+const LAST_ORDER_STORAGE_KEY = 'stqr_last_order_number';
+
+const readJsonSession = (key, fallback) => {
+  try {
+    const raw = sessionStorage.getItem(key);
+    return raw ? JSON.parse(raw) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 export const CartProvider = ({ children }) => {
-  const [items, setItems] = useState([]);
+  const [items, setItems] = useState(() => readJsonSession(CART_STORAGE_KEY, []));
+  const [verifiedTable, setVerifiedTableState] = useState(() =>
+    readJsonSession(TABLE_STORAGE_KEY, null)
+  );
+  const [lastOrderNumber, setLastOrderNumberState] = useState(
+    () => sessionStorage.getItem(LAST_ORDER_STORAGE_KEY) || ''
+  );
+
+  useEffect(() => {
+    sessionStorage.setItem(CART_STORAGE_KEY, JSON.stringify(items));
+  }, [items]);
+
+  const setVerifiedTable = useCallback((tableObj) => {
+    setVerifiedTableState(tableObj);
+    if (tableObj) {
+      sessionStorage.setItem(TABLE_STORAGE_KEY, JSON.stringify(tableObj));
+    } else {
+      sessionStorage.removeItem(TABLE_STORAGE_KEY);
+    }
+  }, []);
+
+  const setLastOrderNumber = useCallback((orderNumber) => {
+    setLastOrderNumberState(orderNumber || '');
+    if (orderNumber) {
+      sessionStorage.setItem(LAST_ORDER_STORAGE_KEY, orderNumber);
+    } else {
+      sessionStorage.removeItem(LAST_ORDER_STORAGE_KEY);
+    }
+  }, []);
 
   const addItem = useCallback((menuItem) => {
     setItems((prev) => {
@@ -52,6 +93,10 @@ export const CartProvider = ({ children }) => {
     <CartContext.Provider
       value={{
         items,
+        verifiedTable,
+        setVerifiedTable,
+        lastOrderNumber,
+        setLastOrderNumber,
         addItem,
         updateQuantity,
         removeItem,

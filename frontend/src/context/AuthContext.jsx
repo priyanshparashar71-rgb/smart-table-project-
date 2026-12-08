@@ -1,70 +1,141 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { fetchCurrentStaff, loginStaff, logoutStaff } from '../services/authService';
+import { PORTAL_STORAGE_KEYS } from '../services/api';
+import {
+  fetchCurrentAdmin,
+  fetchCurrentCustomer,
+  fetchCurrentKitchen,
+  loginAdminAccount,
+  loginCustomerAccount,
+  loginKitchenAccount,
+  logoutStaff,
+  registerCustomerAccount,
+} from '../services/authService';
 
 const AuthContext = createContext(null);
 
+const readStoredUser = (portal) => {
+  try {
+    const raw = localStorage.getItem(PORTAL_STORAGE_KEYS[portal].user);
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+};
+
+const saveSession = (portal, token, user) => {
+  const keys = PORTAL_STORAGE_KEYS[portal];
+  localStorage.setItem(keys.token, token);
+  localStorage.setItem(keys.user, JSON.stringify(user));
+};
+
+const clearSessionStorage = (portal) => {
+  const keys = PORTAL_STORAGE_KEYS[portal];
+  localStorage.removeItem(keys.token);
+  localStorage.removeItem(keys.user);
+};
+
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
-    try {
-      const saved = localStorage.getItem('smart_table_user');
-      return saved ? JSON.parse(saved) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [sessions, setSessions] = useState(() => ({
+    customer: readStoredUser('customer'),
+    admin: readStoredUser('admin'),
+    kitchen: readStoredUser('kitchen'),
+  }));
   const [loading, setLoading] = useState(true);
 
-  const verifySession = useCallback(async () => {
-    const token = localStorage.getItem('smart_table_token');
-    if (!token) {
-      setUser(null);
-      setLoading(false);
-      return;
-    }
-    try {
-      const res = await fetchCurrentStaff();
-      setUser(res.user);
-      localStorage.setItem('smart_table_user', JSON.stringify(res.user));
-    } catch {
-      localStorage.removeItem('smart_table_token');
-      localStorage.removeItem('smart_table_user');
-      setUser(null);
-    } finally {
-      setLoading(false);
-    }
+  const verifyAllSessions = useCallback(async () => {
+    const checks = [
+      { portal: 'customer', fetcher: fetchCurrentCustomer },
+      { portal: 'admin', fetcher: fetchCurrentAdmin },
+      { portal: 'kitchen', fetcher: fetchCurrentKitchen },
+    ];
+
+    const next = { customer: null, admin: null, kitchen: null };
+
+    await Promise.all(
+      checks.map(async ({ portal, fetcher }) => {
+        const token = localStorage.getItem(PORTAL_STORAGE_KEYS[portal].token);
+        if (!token) {
+          clearSessionStorage(portal);
+          return;
+        }
+        try {
+          const res = await fetcher();
+          next[portal] = res.user;
+          localStorage.setItem(
+            PORTAL_STORAGE_KEYS[portal].user,
+            JSON.stringify(res.user)
+          );
+        } catch {
+          clearSessionStorage(portal);
+        }
+      })
+    );
+
+    setSessions(next);
+    setLoading(false);
   }, []);
 
   useEffect(() => {
-    verifySession();
-  }, [verifySession]);
+    verifyAllSessions();
+  }, [verifyAllSessions]);
 
-  const login = async (email, password) => {
-    const res = await loginStaff({ email, password });
-    localStorage.setItem('smart_table_token', res.token);
-    localStorage.setItem('smart_table_user', JSON.stringify(res.user));
-    setUser(res.user);
+  const loginCustomer = async (email, password) => {
+    const res = await loginCustomerAccount({ email, password });
+    saveSession('customer', res.token, res.user);
+    setSessions((prev) => ({ ...prev, customer: res.user }));
     return res.user;
   };
 
-  const logout = async () => {
+  const registerCustomer = async (payload) => {
+    const res = await registerCustomerAccount(payload);
+    saveSession('customer', res.token, res.user);
+    setSessions((prev) => ({ ...prev, customer: res.user }));
+    return res.user;
+  };
+
+  const loginAdmin = async (email, password) => {
+    const res = await loginAdminAccount({ email, password });
+    saveSession('admin', res.token, res.user);
+    setSessions((prev) => ({ ...prev, admin: res.user }));
+    return res.user;
+  };
+
+  const loginKitchen = async (email, password) => {
+    const res = await loginKitchenAccount({ email, password });
+    saveSession('kitchen', res.token, res.user);
+    setSessions((prev) => ({ ...prev, kitchen: res.user }));
+    return res.user;
+  };
+
+  const logoutPortal = async (portal) => {
     try {
-      await logoutStaff();
+      await logoutStaff(portal);
     } catch {
-      // Ignore network errors on logout
+      // Ignore logout network error
     }
-    localStorage.removeItem('smart_table_token');
-    localStorage.removeItem('smart_table_user');
-    setUser(null);
+    clearSessionStorage(portal);
+    setSessions((prev) => ({ ...prev, [portal]: null }));
+  };
+
+  const updateCustomerUser = (user) => {
+    localStorage.setItem(PORTAL_STORAGE_KEYS.customer.user, JSON.stringify(user));
+    setSessions((prev) => ({ ...prev, customer: user }));
   };
 
   return (
     <AuthContext.Provider
       value={{
-        user,
+        sessions,
         loading,
-        isAuthenticated: Boolean(user),
-        login,
-        logout,
+        customerUser: sessions.customer,
+        adminUser: sessions.admin,
+        kitchenUser: sessions.kitchen,
+        loginCustomer,
+        registerCustomer,
+        loginAdmin,
+        loginKitchen,
+        logoutPortal,
+        updateCustomerUser,
       }}
     >
       {children}

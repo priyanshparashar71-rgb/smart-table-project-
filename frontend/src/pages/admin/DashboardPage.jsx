@@ -10,6 +10,7 @@ import {
   TrendingUp,
   Star,
   ArrowRight,
+  UtensilsCrossed,
 } from 'lucide-react';
 import {
   getDashboardStats,
@@ -96,32 +97,32 @@ const DashboardPage = () => {
       iconCls: 'bg-espresso-900 text-gold-300',
     },
     {
-      label: "Today's Revenue",
+      label: "Today's Sales",
       value: formatCurrency(stats.todayRevenue),
-      sub: `Total: ${formatCurrency(stats.totalRevenue)}`,
+      sub: `Total Revenue: ${formatCurrency(stats.totalRevenue)}`,
       icon: IndianRupee,
       iconCls: 'bg-gold-500 text-white',
     },
     {
+      label: 'Total Menu Items',
+      value: stats.totalMenuItems,
+      sub: `${stats.averageRating} ★ (${stats.totalReviews} reviews)`,
+      icon: UtensilsCrossed,
+      iconCls: 'bg-cream-200 text-espresso-900 border border-cream-300',
+    },
+    {
       label: 'Total Tables',
       value: stats.totalTables,
-      sub: `${stats.availableTables} Available • ${stats.occupiedTables} Occupied`,
+      sub: `${stats.availableTables} Free • ${stats.occupiedTables} Occupied`,
       icon: Armchair,
       iconCls: 'bg-gold-100 text-gold-700 border border-gold-300',
     },
     {
-      label: 'Pending Orders',
+      label: 'Pending / Active',
       value: stats.pendingOrders,
-      sub: `${stats.activeOrders} active in kitchen`,
+      sub: `${stats.completedOrders} completed orders`,
       icon: Clock,
       iconCls: 'bg-amber-100 text-amber-800',
-    },
-    {
-      label: 'Completed Orders',
-      value: stats.completedOrders,
-      sub: `${stats.averageRating} ★ (${stats.totalReviews} reviews)`,
-      icon: CheckCircle2,
-      iconCls: 'bg-emerald-100 text-emerald-700',
     },
   ];
 
@@ -129,12 +130,11 @@ const DashboardPage = () => {
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold font-serif text-espresso-900">Admin Dashboard</h1>
           <p className="text-sm text-espresso-600">
-            Real-time overview of orders, tables, revenue, and kitchen throughput
+            Real-time overview of orders, revenue, tables, and kitchen throughput
           </p>
         </div>
 
@@ -148,7 +148,7 @@ const DashboardPage = () => {
         </button>
       </div>
 
-      {/* KPI Cards (balanced responsive columns to preserve card ratios) */}
+      {/* KPI Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4">
         {kpiCards.map((card) => {
           const Icon = card.icon;
@@ -192,10 +192,10 @@ const DashboardPage = () => {
         </div>
         <div className="bg-cream-50 rounded-2xl border border-cream-300 p-4 flex items-center justify-between shadow-sm">
           <div>
-            <p className="text-xs font-semibold text-espresso-600">Reserved Tables</p>
-            <p className="text-2xl font-bold text-gold-700 mt-0.5">{stats.reservedTables}</p>
+            <p className="text-xs font-semibold text-espresso-600">Completed Orders</p>
+            <p className="text-2xl font-bold text-gold-700 mt-0.5">{stats.completedOrders}</p>
           </div>
-          <StatusBadge status="Reserved" />
+          <CheckCircle2 className="w-6 h-6 text-emerald-600" />
         </div>
       </div>
 
